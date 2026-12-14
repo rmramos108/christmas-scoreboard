@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Christmas party scoreboard</title>
+<meta name="claude:search" content="A Christmas party score tracker for four teams across several games, with a host control view and a separate big-screen scoreboard view for a TV or projector. Enter each team's points after every game and see the running totals, current standings and each team's place after every round. Rename the scoreboard, teams and games, and export or import the scores as a file. Styled in pine green, cranberry red and gold like a festive leaderboard or game-night scoreboard.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Outfit:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0d3326;--bg2:#124434;--card:#174f3d;--ink:#fbf7ee;--mut:#b9d3c6;--red:#d7263d;--gold:#f4c34f;--line:#2a6650}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Outfit,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,4vw,48px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header{background:var(--red);position:relative;overflow:hidden}
+header .wrap{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between;position:relative}
+h1{font:700 clamp(36px,6vw,56px)/1.05 "Mountains of Christmas",Georgia,serif;margin:0}
+header p{margin:4px 0 0;color:#ffe3e6}
+.snow{position:absolute;inset:0;pointer-events:none;opacity:.35;background-image:radial-gradient(#fff 1.4px,transparent 1.6px),radial-gradient(#fff 1px,transparent 1.2px);background-size:46px 46px,29px 29px;background-position:0 0,13px 19px}
+h2{font:800 22px/1.2 Outfit,sans-serif;margin:0 0 14px}
+button,input,select{font:inherit;font-size:16px}
+button{min-height:44px;padding:0 16px;border-radius:10px;border:2px solid transparent;background:var(--gold);color:#2a1d00;font-weight:600;cursor:pointer}
+button.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+button.red{background:var(--red);color:#fff}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+input{min-height:44px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink);padding:0 12px;width:100%}
+.grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:24px}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--bg2);border-radius:18px;padding:clamp(16px,3vw,28px)}
+/* standings */
+.row{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:14px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.place{font:700 40px/1 "Mountains of Christmas",serif;text-align:center}
+.p1 .place{color:var(--gold)}
+.name{font-weight:800;font-size:19px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.orn{width:16px;height:18px;border-radius:50% 50% 50% 50%/45% 45% 55% 55%;flex:none;position:relative;box-shadow:inset -3px -3px 0 rgba(0,0,0,.25),0 0 0 1.5px rgba(255,255,255,.55)}
+.orn::before{content:"";position:absolute;width:6px;height:4px;background:#c9c9c9;left:50%;margin-left:-3px;top:-3px;border-radius:1px}
+.bar{height:12px;border-radius:6px;background:var(--bg);margin-top:8px;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:6px;transition:width .5s}
+.pts{font:800 clamp(26px,4vw,36px)/1 Outfit,sans-serif;text-align:right}
+.pts small{display:block;font-size:13px;font-weight:400;color:var(--mut);margin-top:4px}
+.mv{font-size:13px;font-weight:600;padding:2px 8px;border-radius:99px;background:var(--bg)}
+.up{color:#7ee2a8}.dn{color:#ff8e9b}
+.lead{margin:0 0 16px;color:var(--mut)}
+.lead b{color:var(--gold)}
+/* entry */
+.tabs{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;margin-bottom:16px}
+.tabs button{flex:none;background:var(--bg);color:var(--ink);border-color:var(--line)}
+.tabs button.on{background:var(--gold);color:#2a1d00;border-color:var(--gold)}
+.tabs button.done::after{content:" ✓"}
+.ent{display:grid;grid-template-columns:minmax(0,1fr) 44px 92px 44px;gap:8px;align-items:center;margin-bottom:10px}
+.ent label{font-weight:600;display:flex;gap:8px;align-items:center}
+.ent button{padding:0;font-size:22px;background:var(--card);color:var(--ink)}
+.ent input{text-align:center;font-weight:800}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.note{color:var(--mut);font-size:14px;margin:10px 0 0}
+.gname{display:flex;gap:8px;margin-bottom:14px}
+/* history */
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:10px 8px;text-align:center;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--mut);font-weight:600}
+td .r{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--bg);font-weight:800}
+td .r1{background:var(--gold);color:#2a1d00}
+td .s{display:block;font-size:13px;color:var(--mut)}
+.setup{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.games{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-top:10px}
+textarea{font:15px/1.4 ui-monospace,monospace;width:100%;min-height:110px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink);padding:10px}
+.hide{display:none}
+h3{font-size:17px;margin:18px 0 0}
+.setup label,.games label{font-size:14px;color:var(--mut);display:grid;gap:4px}
+details summary{cursor:pointer;font-weight:800;font-size:20px;min-height:44px;display:flex;align-items:center}
+.status{font-size:14px;color:#ffe3e6}
+.empty{color:var(--mut);padding:20px 0}
+[hidden]{display:none!important}
+textarea.det{min-height:70px;font:16px/1.4 Outfit,system-ui,sans-serif;margin-bottom:14px}
+.link{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.link code{background:var(--bg);padding:10px 12px;border-radius:10px;font-size:14px;overflow-wrap:anywhere;flex:1 1 260px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:14px}
+.two label{font-size:14px;color:var(--mut);display:grid;gap:4px}
+select{min-height:44px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink);padding:0 10px;width:100%}
+/* big screen */
+#screen{min-height:100vh;display:flex;flex-direction:column;font-size:clamp(15px,1.2vw,32px)}
+#screen .sh{background:var(--red);position:relative;overflow:hidden;padding:.6em 2.2vw;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:.3em 1.5em}
+#screen h1{font-size:2.3em;position:relative}
+#sMsg{position:relative;margin:0;font-size:1.35em;font-weight:600;color:#fff4d6}
+#screen .sg{flex:1;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:1.2em;padding:1em 2.2vw 0}
+#screen .sp{background:var(--bg2);border-radius:1em;padding:.8em 1.2em}
+#screen .sp h2{font-size:1.25em;color:var(--mut);font-weight:600;margin:0 0 .4em}
+#screen .lead{font-size:1em;margin-bottom:.4em}
+#sBoard .row{grid-template-columns:2.6em minmax(0,1fr) auto;gap:.8em;padding:.35em 0}
+#sBoard .place{font-size:2.2em}
+#sBoard .name{font-size:1.4em}
+#sBoard .orn{width:.8em;height:.9em}
+#sBoard .bar{height:.55em;margin-top:.3em}
+#sBoard .pts{font-size:2em}
+#sBoard .pts small{font-size:.32em}
+#sBoard .mv{font-size:.55em}
+.now{display:flex;flex-direction:column}
+.now .k{margin:0;color:var(--gold);font-weight:800;font-size:1em}
+#screen #sNow{font:700 2.6em/1.05 "Mountains of Christmas",Georgia,serif;color:var(--ink);margin:.1em 0 .3em}
+#sDet{margin:0 0 .8em;font-size:1.1em;white-space:pre-line}
+#sGames{list-style:none;margin:auto 0 0;padding:0;display:grid;gap:.35em}
+#sGames li{display:flex;justify-content:space-between;gap:1em;padding:.45em .7em;border-radius:.5em;background:var(--bg)}
+#sGames li.on{background:var(--gold);color:#2a1d00;font-weight:800}
+#sGames li.done span:last-child{color:var(--mut)}
+#screen .wide{margin:1em 2.2vw}
+#screen table{font-size:.95em}
+#screen th,#screen td{padding:.3em .5em}
+#sHist td .r{width:1.8em;height:1.8em}
+#sHist td .s{font-size:.75em}
+#sHist .name{font-size:1em!important}
+@media(max-width:800px){#screen .sg{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
+</head>
+<body>
+<div id="host">
+<header class="band"><div class="snow"></div><div class="wrap">
+  <div><h1 id="ttl">Christmas party scoreboard</h1><p id="sub">4 teams · 5 games</p></div>
+  <span class="status" id="status"></span>
+</div></header>
+
+<main class="band"><div class="wrap">
+  <section class="panel" style="margin-bottom:24px" aria-labelledby="hb">
+    <h2 id="hb">Big screen</h2>
+    <p class="note" style="margin-top:0">Open this link on the computer connected to the TV or projector. It shows only the scoreboard and game details, with no controls, and updates by itself a few seconds after you save here. Double-click the screen to make it full screen.</p>
+    <div class="link" style="margin-top:12px"><code id="scrUrl">https://claude.ai/artifact/BxiCvr3u9sxyqSTN3PJ9iJ#display</code><button class="ghost" id="cpUrl">Copy link</button><button class="ghost" id="preview">Preview here</button></div>
+    <div class="two">
+      <label>Now playing on screen<select id="nowSel"></select></label>
+      <label>Message on screen (optional)<input id="msg" maxlength="80" placeholder="e.g. 10-minute break, grab some cocoa"></label>
+    </div>
+    <p class="note" id="urlMsg" role="status"></p>
+  </section>
+  <div class="grid">
+    <section class="panel" aria-labelledby="hs">
+      <h2 id="hs">Standings</h2>
+      <p class="lead" id="lead"></p>
+      <div id="board"></div>
+    </section>
+    <section class="panel" aria-labelledby="he">
+      <h2 id="he">Enter scores</h2>
+      <div class="tabs" id="tabs" role="tablist"></div>
+      <div class="gname"><input id="gtitle" aria-label="Game name"></div>
+      <label for="gdet" class="note" style="display:block;margin:0 0 4px">Game details shown on the big screen (rules, timing, who plays)</label>
+      <textarea id="gdet" class="det" maxlength="300" placeholder="e.g. 2 players per team, 60 seconds each round"></textarea>
+      <div id="entry"></div>
+      <div class="acts">
+        <button id="save">Save game scores</button>
+        <button class="ghost" id="clear">Clear this game</button>
+        <button class="ghost" id="undo" disabled>Undo</button>
+      </div>
+      <p class="note">Tip: use − / + or type any number (negatives allowed). Totals and places update when you save.</p>
+    </section>
+  </div>
+
+  <section class="panel" style="margin-top:24px" aria-labelledby="hh">
+    <h2 id="hh">Place after every game</h2>
+    <div class="scroll"><table id="hist"></table></div>
+  </section>
+
+  <section class="panel" style="margin-top:24px">
+    <details id="setupBox">
+      <summary>Names: scoreboard, teams and games</summary>
+      <div class="setup" style="margin-top:12px"><label>Scoreboard name<input id="bname" maxlength="60"></label></div>
+      <h3>Teams</h3>
+      <div class="setup" id="setup" style="margin-top:10px"></div>
+      <h3>Games</h3>
+      <div class="games" id="glist"></div>
+      <div class="acts">
+        <button class="ghost" id="addGame">Add a game</button>
+        <button class="ghost" id="rmGame">Remove last game</button>
+        <button class="red" id="reset">Reset all scores</button>
+      </div>
+      <p class="note" id="resetMsg"></p>
+    </details>
+  </section>
+
+  <section class="panel" style="margin-top:24px">
+    <details id="ioBox">
+      <summary>Export and import scores</summary>
+      <p class="note">Export saves the scoreboard name, teams, games and every score as a .json file. Import loads one back and replaces what's here (Undo can reverse it).</p>
+      <div class="acts">
+        <button id="dl" class="hide">Download score file</button>
+        <button class="ghost" id="cp">Copy score data</button>
+        <label class="ghost" for="file" style="display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:2px solid var(--line);border-radius:10px;font-weight:600;cursor:pointer">Import from file</label>
+        <input type="file" id="file" accept=".json,application/json,text/plain" style="position:absolute;width:1px;height:1px;opacity:0">
+      </div>
+      <h3><label for="paste">Or paste score data</label></h3>
+      <textarea id="paste" placeholder="Paste exported score data here"></textarea>
+      <div class="acts"><button class="ghost" id="imp">Import pasted data</button></div>
+      <p class="note" id="ioMsg" role="status"></p>
+    </details>
+  </section>
+</div></main>
+</div>
+
+<div id="screen" hidden>
+  <header class="sh"><div class="snow"></div><h1 id="sTtl"></h1><p id="sMsg"></p></header>
+  <div class="sg">
+    <section class="sp"><h2>Standings</h2><p class="lead" id="sLead"></p><div id="sBoard"></div></section>
+    <section class="sp now"><p class="k" id="sK">Now playing</p><h2 id="sNow"></h2><p id="sDet"></p><ol id="sGames"></ol></section>
+  </div>
+  <section class="sp wide"><h2>Place after every game</h2><div class="scroll"><table id="sHist"></table></div></section>
+</div>
+
+<script type="application/json" id="state">{"teams":["Red Team","Blue Team","Green Team","Yellow Team"],"games":[{"n":"Game 1","s":[5,3,2,1]},{"n":"Game 2","s":null},{"n":"Game 3","s":null},{"n":"Game 4","s":null},{"n":"Game 5","s":null}],"saved":1797211761882,"title":"DES Year-End Party: Overall Scoreboard"}</script>
+
+<script>
+{
+const TEMPLATE='<!DOCTYPE html>\n'+document.documentElement.outerHTML;
+const COLORS=['#e0283f','#2f8fe8','#2fbf5b','#f7d038','#e9e4d8','#ff8fb1','#b48cff','#ff9f43'];
+const DEF_TITLE='Christmas party scoreboard';
+const KEY='xmas-scoreboard-v1';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+let S=JSON.parse($('state').textContent);
+try{const l=JSON.parse(localStorage.getItem(KEY));if(l&&l.saved>(S.saved||0))S=l}catch(e){}
+let cur=Math.max(0,S.games.findIndex(g=>!g.s));if(S.games.every(g=>g.s))cur=S.games.length-1;
+let draft=null,hist=[],art=null,pubT=null;
+
+const ord=n=>n+(['th','st','nd','rd'][(n%100-20)%10]||['th','st','nd','rd'][n%100]||'th');
+// totals and standard competition ranks (ties share a place) after game index k
+function after(k){
+  const t=S.teams.map((_,i)=>S.games.slice(0,k+1).reduce((a,g)=>a+(g.s?+g.s[i]||0:0),0));
+  const r=t.map(v=>1+t.filter(o=>o>v).length);
+  return{t,r};
+}
+const played=()=>S.games.map((g,i)=>g.s?i:-1).filter(i=>i>=0);
+
+function board(B,L){
+  const p=played(),last=p.length?p[p.length-1]:-1;
+  if(last<0){B.innerHTML='<p class="empty">No games scored yet.</p>';L.textContent='';return}
+  const {t,r}=after(last),prev=p.length>1?after(p[p.length-2]).r:null;
+  const max=Math.max(1,...t.map(Math.abs));
+  const order=S.teams.map((_,i)=>i).sort((a,b)=>r[a]-r[b]||a-b);
+  B.innerHTML=order.map(i=>{
+    let mv='';
+    if(prev){const d=prev[i]-r[i];mv=d>0?`<span class="mv up">▲ ${d}</span>`:d<0?`<span class="mv dn">▼ ${-d}</span>`:''}
+    const tie=r.filter(x=>x===r[i]).length>1?'=':'';
+    return`<div class="row p${r[i]}"><div class="place">${tie}${r[i]}</div>
+      <div><div class="name"><span class="orn" style="background:${COLORS[i]}"></span>${esc(S.teams[i])} ${mv}</div>
+      <div class="bar"><i style="width:${Math.max(0,t[i])/max*100}%;background:${COLORS[i]}"></i></div></div>
+      <div class="pts">${t[i]}<small>point${Math.abs(t[i])===1?'':'s'}</small></div></div>`}).join('');
+  const lead=order.filter(i=>r[i]===1),gap=t[lead[0]]-Math.max(-Infinity,...t.filter((_,i)=>r[i]!==1));
+  L.innerHTML=`After <b>${esc(S.games[last].n)}</b> (${p.length} of ${S.games.length} played): `+
+    (lead.length>1?`${lead.map(i=>esc(S.teams[i])).join(' and ')} are tied for 1st.`:`${esc(S.teams[lead[0]])} leads${isFinite(gap)?` by ${gap} point${gap===1?'':'s'}`:''}.`);
+}
+
+function tabs(){
+  $('tabs').innerHTML=S.games.map((g,i)=>`<button role="tab" aria-selected="${i===cur}" class="${i===cur?'on':''} ${g.s?'done':''}" data-g="${i}">${esc(g.n)}</button>`).join('');
+}
+function entry(){
+  const g=S.games[cur];
+  if(!draft)draft=g.s?g.s.slice():S.teams.map(()=>0);
+  $('gtitle').value=g.n;if(document.activeElement!==$('gdet'))$('gdet').value=g.d||'';
+  $('entry').innerHTML=S.teams.map((t,i)=>`<div class="ent">
+    <label for="sc${i}"><span class="orn" style="background:${COLORS[i]}"></span>${esc(t)}</label>
+    <button data-d="-1" data-i="${i}" aria-label="Minus one for ${esc(t)}">−</button>
+    <input id="sc${i}" type="number" inputmode="numeric" step="any" value="${draft[i]}" data-i="${i}">
+    <button data-d="1" data-i="${i}" aria-label="Plus one for ${esc(t)}">+</button></div>`).join('');
+  $('save').textContent=g.s?'Update game scores':'Save game scores';
+}
+function histTable(H){
+  const p=played();
+  const head=`<tr><th>Team</th>${S.games.map(g=>`<th>${esc(g.n)}</th>`).join('')}<th>Total</th></tr>`;
+  const fin=p.length?after(p[p.length-1]):null;
+  const body=S.teams.map((t,i)=>`<tr><td><span class="name" style="font-size:16px"><span class="orn" style="background:${COLORS[i]}"></span>${esc(t)}</span></td>`+
+    S.games.map((g,k)=>{if(!g.s)return'<td>–</td>';const a=after(k);return`<td><span class="r r${a.r[i]}" title="${ord(a.r[i])} place">${a.r[i]}</span><span class="s">+${+g.s[i]||0} · ${a.t[i]}</span></td>`}).join('')+
+    `<td><b>${fin?fin.t[i]:0}</b></td></tr>`).join('');
+  H.innerHTML=`<thead>${head}</thead><tbody>${body}</tbody>`;
+}
+function setup(){
+  $('setup').innerHTML=S.teams.map((t,i)=>`<label>Team ${i+1}<input id="tn${i}" data-t="${i}" value="${esc(t)}"></label>`).join('');
+}
+function glist(){
+  $('glist').innerHTML=S.games.map((g,i)=>`<label>Game ${i+1}<input id="gn${i}" data-gn="${i}" value="${esc(g.n)}" maxlength="40"></label>`).join('');
+}
+const nowIdx=()=>S.now!=null&&S.now>=0&&S.now<S.games.length?S.now:S.games.findIndex(g=>!g.s);
+function screen(){
+  const n=nowIdx(),next=S.games.findIndex((g,k)=>k!==n&&!g.s);
+  $('sTtl').textContent=S.title||DEF_TITLE;$('sMsg').textContent=S.msg||'';
+  board($('sBoard'),$('sLead'));histTable($('sHist'));
+  if(n<0){$('sK').textContent='All games played';$('sNow').textContent='Final standings';$('sDet').textContent=''}
+  else{$('sK').textContent='Now playing';$('sNow').textContent=S.games[n].n;$('sDet').textContent=S.games[n].d||''}
+  $('sGames').innerHTML=S.games.map((g,i)=>`<li class="${i===n?'on':''} ${g.s?'done':''}"><span>${esc(g.n)}</span><span>${g.s?'Done ✓':i===n?'Now':i===next?'Up next':'Later'}</span></li>`).join('');
+}
+function nowCtl(){
+  $('nowSel').innerHTML='<option value="-1">Automatic: next unscored game</option>'+S.games.map((g,i)=>`<option value="${i}">${esc(g.n)}</option>`).join('');
+  $('nowSel').value=String(S.now!=null&&S.now<S.games.length?S.now:-1);
+  if(document.activeElement!==$('msg'))$('msg').value=S.msg||'';
+}
+function all(){screen();nowCtl();const T=S.title||DEF_TITLE;$('ttl').textContent=T;document.title=T;if(document.activeElement!==$('bname'))$('bname').value=T;if(!$('setup').contains(document.activeElement))setup();if(!$('glist').contains(document.activeElement))glist();$('sub').textContent=`${S.teams.length} teams · ${S.games.length} games`;board($('board'),$('lead'));tabs();entry();histTable($('hist'));$('undo').disabled=!hist.length}
+
+function persist(){
+  S.saved=Date.now();
+  try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+  if(!art)return;
+  clearTimeout(pubT);$('status').textContent='Saving…';
+  pubT=setTimeout(async()=>{
+    const json=JSON.stringify(S).replace(/</g,'\\u003c');
+    const html=TEMPLATE.replace(/(<script type="application\/json" id="state">)[\s\S]*?(<\/script>)/,(_,a,b)=>a+json+b);
+    try{await art.publish(html);$('status').textContent='Saved'}
+    catch(e){$('status').textContent=/conflict/.test(e&&(e.code||e.message))?'Updated elsewhere — reloading':'Saved on this device only'}
+  },1200);
+}
+function change(fn){hist.push(JSON.stringify(S));if(hist.length>50)hist.shift();fn();draft=null;persist();all()}
+
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.g!=null){cur=+b.dataset.g;draft=null;all();return}
+  if(b.dataset.d){const i=+b.dataset.i;draft[i]=(+draft[i]||0)+ +b.dataset.d;$('sc'+i).value=draft[i];return}
+});
+$('entry').addEventListener('input',e=>{const i=e.target.dataset.i;if(i!=null)draft[i]=e.target.value===''?0:+e.target.value});
+$('save').onclick=()=>change(()=>{S.games[cur].s=draft.map(v=>+v||0);const n=S.games.findIndex((g,i)=>i>cur&&!g.s);if(n>=0)cur=n});
+$('clear').onclick=()=>change(()=>{S.games[cur].s=null});
+$('undo').onclick=()=>{if(!hist.length)return;S=JSON.parse(hist.pop());cur=Math.min(cur,S.games.length-1);draft=null;persist();all()};
+$('gtitle').onchange=e=>{const v=e.target.value.trim();if(v)change(()=>{S.games[cur].n=v})};
+$('gdet').onchange=e=>{const v=e.target.value.trim();change(()=>{S.games[cur].d=v})};
+$('nowSel').onchange=e=>{const v=+e.target.value;change(()=>{S.now=v<0?null:v})};
+$('msg').onchange=e=>{const v=e.target.value.trim();change(()=>{S.msg=v})};
+$('cpUrl').onclick=async()=>{try{await navigator.clipboard.writeText($('scrUrl').textContent);$('urlMsg').textContent='Link copied.'}catch(e){$('urlMsg').textContent='Copy was blocked: select the link above and copy it.'}};
+// hosted outside Claude (e.g. GitHub Pages): point the screen link at this page's own address
+if(/^https?:$/.test(location.protocol)&&!/claude/.test(location.hostname))$('scrUrl').textContent=location.href.split('#')[0]+'#display';
+$('preview').onclick=()=>{location.hash='display'};
+// #display shows the big screen; remembered for this tab so the reload after each update stays on it
+const MK='xmas-scoreboard-mode';
+function mode(){
+  let d=location.hash==='#display';
+  if(!d&&location.hash!=='#host'){try{d=sessionStorage.getItem(MK)==='display'}catch(e){}}
+  try{sessionStorage.setItem(MK,d?'display':'host')}catch(e){}
+  $('host').hidden=d;$('screen').hidden=!d;
+}
+addEventListener('hashchange',mode);
+addEventListener('keydown',e=>{if(!$('screen').hidden&&(e.key==='h'||e.key==='H')&&!e.ctrlKey&&!e.metaKey)location.hash='host'});
+$('screen').addEventListener('dblclick',()=>{try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>{})}catch(e){}});
+// another window of this browser saved: refresh at once
+addEventListener('storage',e=>{if(e.key===KEY&&e.newValue){try{const n=JSON.parse(e.newValue);if(n&&n.teams){S=n;cur=Math.min(cur,S.games.length-1);draft=null;all()}}catch(x){}}});
+$('bname').onchange=e=>{const v=e.target.value.trim();change(()=>{S.title=v||DEF_TITLE})};
+$('glist').addEventListener('change',e=>{const i=e.target.dataset.gn,v=e.target.value.trim();if(i!=null&&v)change(()=>{S.games[i].n=v})});
+// export / import
+const msg=t=>{$('ioMsg').textContent=t};
+const exportText=()=>JSON.stringify({app:'xmas-scoreboard',version:1,title:S.title||DEF_TITLE,teams:S.teams,games:S.games.map(g=>({name:g.n,details:g.d||'',scores:g.s})),message:S.msg||''},null,2);
+const fname=()=>(S.title||DEF_TITLE).replace(/[^\w -]+/g,'').trim().replace(/\s+/g,'-').toLowerCase()+'.json';
+function parseImport(txt){
+  let d;try{d=JSON.parse(txt)}catch(e){throw new Error('That is not valid score data (could not read JSON).')}
+  const teams=d&&d.teams,games=d&&d.games;
+  if(!Array.isArray(teams)||teams.length<2||teams.length>8||!teams.every(t=>typeof t==='string'&&t.trim()))throw new Error('The file needs 2 to 8 team names.');
+  if(!Array.isArray(games)||!games.length||games.length>30)throw new Error('The file needs between 1 and 30 games.');
+  const g=games.map((x,i)=>{
+    const n=String(x.name??x.n??('Game '+(i+1))).slice(0,40),sc=x.scores!==undefined?x.scores:x.s;
+    if(sc!=null&&(!Array.isArray(sc)||sc.length!==teams.length||!sc.every(v=>isFinite(+v))))throw new Error(`Scores for "${n}" don't match the ${teams.length} teams.`);
+    return{n,d:String(x.details??x.d??'').slice(0,300),s:sc==null?null:sc.map(Number)}});
+  return{msg:String(d.message||'').slice(0,80),title:String(d.title||DEF_TITLE).slice(0,60),teams:teams.map(t=>t.trim().slice(0,40)),games:g};
+}
+function doImport(txt){
+  try{const n=parseImport(txt);change(()=>{S=n;cur=Math.max(0,S.games.findIndex(g=>!g.s));if(S.games.every(g=>g.s))cur=S.games.length-1});setup();all();msg(`Imported "${S.title}": ${S.teams.length} teams, ${S.games.length} games.`);$('paste').value=''}
+  catch(e){msg(e.message)}
+}
+$('cp').onclick=async()=>{try{await navigator.clipboard.writeText(exportText());msg('Score data copied. Paste it into a note or message to keep it.')}catch(e){$('paste').value=exportText();$('paste').select();msg('Copy was blocked, so the data is in the box below: select it and copy.')}};
+$('imp').onclick=()=>{const t=$('paste').value.trim();if(t)doImport(t);else msg('Paste score data into the box first.')};
+$('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{doImport(await f.text())}catch(err){msg('Could not read that file.')}e.target.value=''};
+let dlr=null;
+$('dl').onclick=async()=>{if(!dlr)return;try{await dlr.save({filename:fname(),data:exportText()});msg('Score file saved.')}catch(e){msg('Download was cancelled or blocked. Use Copy score data instead.')}};
+$('setup').addEventListener('change',e=>{const i=e.target.dataset.t,v=e.target.value.trim();if(i!=null&&v)change(()=>{S.teams[i]=v})});
+$('addGame').onclick=()=>change(()=>{S.games.push({n:'Game '+(S.games.length+1),s:null})});
+$('rmGame').onclick=()=>{if(S.games.length>1)change(()=>{S.games.pop();cur=Math.min(cur,S.games.length-1)})};
+let armed=false;
+$('reset').onclick=()=>{
+  if(!armed){armed=true;$('reset').textContent='Tap again to erase all scores';$('resetMsg').textContent='Team and game names are kept. Undo can bring scores back.';setTimeout(()=>{armed=false;$('reset').textContent='Reset all scores';$('resetMsg').textContent=''},5000);return}
+  armed=false;$('reset').textContent='Reset all scores';$('resetMsg').textContent='';
+  change(()=>{S.games.forEach(g=>g.s=null);cur=0});
+};
+
+mode();setup();all();
+window.claude?.use?.('artifact').then(a=>{art=a}).catch(()=>{});
+window.claude?.use?.('downloads').then(d=>{if(d){dlr=d;$('dl').classList.remove('hide')}}).catch(()=>{});
+}
+</script>
+</body>
+</html>
