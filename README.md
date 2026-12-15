@@ -7,7 +7,7 @@ It is one file, `index.html`, with no build step or install.
 ## Two views
 
 - **Host controls:** open `index.html`. Enter scores, rename the scoreboard, teams and games, add game details, set the "now playing" game and an on-screen message, undo, reset, and export or import scores.
-- **Big screen:** open `index.html#display` on the TV or projector. It shows only the standings, the current game and its details, the list of games, and each team's place after every game. Double-click it to go full screen. Press **H** to go back to the host controls.
+- **Big screen:** open `index.html#display` on the TV or projector. It shows only the standings, the current game and its details, the list of games, and each team's place after every game. Double-click it to go full screen. Upcoming game names can stay hidden on the TV (shown as "Mystery game") until each game is playing or scored: set **Game names on screen** in the host's Big screen panel. Press **H** to go back to the host controls.
 
 ## Saving and syncing
 

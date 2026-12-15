@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Christmas party scoreboard</title>
-<meta name="claude:search" content="A Christmas party score tracker for four teams across several games, with a host control view and a separate big-screen scoreboard view for a TV or projector. Enter each team's points after every game and see the running totals, current standings and each team's place after every round. Rename the scoreboard, teams and games, and export or import the scores as a file or copied text to move them between devices. Styled in pine green, cranberry red and gold like a festive leaderboard or game-night scoreboard.">
+<meta name="claude:search" content="A Christmas party score tracker for four teams across several games, with a host control view and a separate big-screen scoreboard view for a TV or projector that can keep upcoming game names hidden until they are played. Enter each team's points after every game and see the running totals, current standings and each team's place after every round. Rename the scoreboard, teams and games, and export or import the scores as a file or copied text to move them between devices. Styled in pine green, cranberry red and gold like a festive leaderboard or game-night scoreboard.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Outfit:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -133,6 +133,11 @@ select{min-height:44px;border-radius:10px;border:2px solid var(--line);backgroun
     <div class="two">
       <label>Now playing on screen<select id="nowSel"></select></label>
       <label>Message on screen (optional)<input id="msg" maxlength="80" placeholder="e.g. 10-minute break, grab some cocoa"></label>
+      <label>Game names on screen<select id="hideSel">
+        <option value="start">Hide upcoming games, reveal each when it's playing</option>
+        <option value="done">Hide every game until it's scored</option>
+        <option value="off">Show all game names</option>
+      </select></label>
     </div>
     <p class="note" id="urlMsg" role="status"></p>
   </section>
@@ -268,9 +273,9 @@ function entry(){
     <button data-d="1" data-i="${i}" aria-label="Plus one for ${esc(t)}">+</button></div>`).join('');
   $('save').textContent=g.s?'Update game scores':'Save game scores';
 }
-function histTable(H){
+function histTable(H,mask){
   const p=played();
-  const head=`<tr><th>Team</th>${S.games.map(g=>`<th>${esc(g.n)}</th>`).join('')}<th>Total</th></tr>`;
+  const head=`<tr><th>Team</th>${S.games.map((g,i)=>`<th>${esc(mask?label(i):g.n)}</th>`).join('')}<th>Total</th></tr>`;
   const fin=p.length?after(p[p.length-1]):null;
   const body=S.teams.map((t,i)=>`<tr><td><span class="name" style="font-size:16px"><span class="orn" style="background:${COLORS[i]}"></span>${esc(t)}</span></td>`+
     S.games.map((g,k)=>{if(!g.s)return'<td>–</td>';const a=after(k);return`<td><span class="r r${a.r[i]}" title="${ord(a.r[i])} place">${a.r[i]}</span><span class="s">+${+g.s[i]||0} · ${a.t[i]}</span></td>`}).join('')+
@@ -284,18 +289,23 @@ function glist(){
   $('glist').innerHTML=S.games.map((g,i)=>`<label>Game ${i+1}<input id="gn${i}" data-gn="${i}" value="${esc(g.n)}" maxlength="40"></label>`).join('');
 }
 const nowIdx=()=>S.now!=null&&S.now>=0&&S.now<S.games.length?S.now:S.games.findIndex(g=>!g.s);
+// which game names the TV may show: scored games always; the playing one too unless hidden until scored
+const shown=i=>{const m=S.hide||'start';return !!S.games[i].s||m==='off'||(m==='start'&&i===nowIdx())};
+const label=i=>shown(i)?S.games[i].n:`Mystery game ${i+1}`;
 function screen(){
   const n=nowIdx(),next=S.games.findIndex((g,k)=>k!==n&&!g.s);
   $('sTtl').textContent=S.title||DEF_TITLE;$('sMsg').textContent=S.msg||'';
-  board($('sBoard'),$('sLead'));histTable($('sHist'));
+  board($('sBoard'),$('sLead'));histTable($('sHist'),true);
   if(n<0){$('sK').textContent='All games played';$('sNow').textContent='Final standings';$('sDet').textContent=''}
-  else{$('sK').textContent='Now playing';$('sNow').textContent=S.games[n].n;$('sDet').textContent=S.games[n].d||''}
-  $('sGames').innerHTML=S.games.map((g,i)=>`<li class="${i===n?'on':''} ${g.s?'done':''}"><span>${esc(g.n)}</span><span>${g.s?'Done ✓':i===n?'Now':i===next?'Up next':'Later'}</span></li>`).join('');
+  else if(shown(n)){$('sK').textContent='Now playing';$('sNow').textContent=S.games[n].n;$('sDet').textContent=S.games[n].d||''}
+  else{$('sK').textContent='Now playing';$('sNow').textContent='Mystery game';$('sDet').textContent='Revealed once this game is scored.'}
+  $('sGames').innerHTML=S.games.map((g,i)=>`<li class="${i===n?'on':''} ${g.s?'done':''}"><span>${esc(label(i))}</span><span>${g.s?'Done ✓':i===n?'Now':i===next?'Up next':'Later'}</span></li>`).join('');
 }
 function nowCtl(){
   $('nowSel').innerHTML='<option value="-1">Automatic: next unscored game</option>'+S.games.map((g,i)=>`<option value="${i}">${esc(g.n)}</option>`).join('');
   $('nowSel').value=String(S.now!=null&&S.now<S.games.length?S.now:-1);
   if(document.activeElement!==$('msg'))$('msg').value=S.msg||'';
+  $('hideSel').value=S.hide||'start';
 }
 function all(){screen();nowCtl();const T=S.title||DEF_TITLE;$('ttl').textContent=T;document.title=T;if(document.activeElement!==$('bname'))$('bname').value=T;if(!$('setup').contains(document.activeElement))setup();if(!$('glist').contains(document.activeElement))glist();$('sub').textContent=`${S.teams.length} teams · ${S.games.length} games`;board($('board'),$('lead'));tabs();entry();histTable($('hist'));$('undo').disabled=!hist.length}
 
@@ -324,6 +334,7 @@ $('clear').onclick=()=>change(()=>{S.games[cur].s=null});
 $('undo').onclick=()=>{if(!hist.length)return;S=JSON.parse(hist.pop());cur=Math.min(cur,S.games.length-1);draft=null;persist();all()};
 $('gtitle').onchange=e=>{const v=e.target.value.trim();if(v)change(()=>{S.games[cur].n=v})};
 $('gdet').onchange=e=>{const v=e.target.value.trim();change(()=>{S.games[cur].d=v})};
+$('hideSel').onchange=e=>{const v=e.target.value;change(()=>{S.hide=v})};
 $('nowSel').onchange=e=>{const v=+e.target.value;change(()=>{S.now=v<0?null:v})};
 $('msg').onchange=e=>{const v=e.target.value.trim();change(()=>{S.msg=v})};
 $('cpUrl').onclick=async()=>{try{await navigator.clipboard.writeText($('scrUrl').textContent);$('urlMsg').textContent='Link copied.'}catch(e){$('urlMsg').textContent='Copy was blocked: select the link above and copy it.'}};
@@ -347,7 +358,7 @@ $('bname').onchange=e=>{const v=e.target.value.trim();change(()=>{S.title=v||DEF
 $('glist').addEventListener('change',e=>{const i=e.target.dataset.gn,v=e.target.value.trim();if(i!=null&&v)change(()=>{S.games[i].n=v})});
 // export / import
 const msg=t=>{$('ioMsg').textContent=t};
-const exportText=()=>JSON.stringify({app:'xmas-scoreboard',version:1,title:S.title||DEF_TITLE,teams:S.teams,games:S.games.map(g=>({name:g.n,details:g.d||'',scores:g.s})),message:S.msg||''},null,2);
+const exportText=()=>JSON.stringify({app:'xmas-scoreboard',version:1,title:S.title||DEF_TITLE,teams:S.teams,games:S.games.map(g=>({name:g.n,details:g.d||'',scores:g.s})),message:S.msg||'',hideNames:S.hide||'start'},null,2);
 const fname=()=>(S.title||DEF_TITLE).replace(/[^\w -]+/g,'').trim().replace(/\s+/g,'-').toLowerCase()+'.json';
 function parseImport(txt){
   let d;try{d=JSON.parse(txt)}catch(e){throw new Error('That is not valid score data (could not read JSON).')}
@@ -358,7 +369,7 @@ function parseImport(txt){
     const n=String(x.name??x.n??('Game '+(i+1))).slice(0,40),sc=x.scores!==undefined?x.scores:x.s;
     if(sc!=null&&(!Array.isArray(sc)||sc.length!==teams.length||!sc.every(v=>isFinite(+v))))throw new Error(`Scores for "${n}" don't match the ${teams.length} teams.`);
     return{n,d:String(x.details??x.d??'').slice(0,300),s:sc==null?null:sc.map(Number)}});
-  return{msg:String(d.message||'').slice(0,80),title:String(d.title||DEF_TITLE).slice(0,60),teams:teams.map(t=>t.trim().slice(0,40)),games:g};
+  return{hide:['start','done','off'].includes(d.hideNames)?d.hideNames:'start',msg:String(d.message||'').slice(0,80),title:String(d.title||DEF_TITLE).slice(0,60),teams:teams.map(t=>t.trim().slice(0,40)),games:g};
 }
 function doImport(txt){
   try{const n=parseImport(txt);change(()=>{S=n;cur=Math.max(0,S.games.findIndex(g=>!g.s));if(S.games.every(g=>g.s))cur=S.games.length-1});setup();all();msg(`Imported "${S.title}": ${S.teams.length} teams, ${S.games.length} games.`);$('paste').value=''}
