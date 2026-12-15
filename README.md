@@ -14,7 +14,10 @@ It is one file, `index.html`, with no build step or install.
 - Scores are saved in the browser (localStorage). A refresh keeps them.
 - If the host controls and the big screen are open **in the same browser on the same computer** (for example two windows, one dragged onto the TV), the screen updates instantly.
 - Hosted as a plain web page (such as GitHub Pages), two **different** computers do not sync. Run both windows from one computer, or move scores with Export / Import.
-- **Export / Import:** download or copy the scores as JSON and load them back later.
+- **Move scores to another device:** in **Export and import scores** (host view), either
+  - press **Download score file**, send the `.json` file to the other device and use **Import from file** there, or
+  - press **Show score data** (or **Copy score data**), send yourself the text, then on the other device paste it into the box and press **Import pasted data**.
+  Importing replaces what's on that device; **Undo** reverses it.
 
 ## Run it
 

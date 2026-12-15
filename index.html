@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Christmas party scoreboard</title>
-<meta name="claude:search" content="A Christmas party score tracker for four teams across several games, with a host control view and a separate big-screen scoreboard view for a TV or projector. Enter each team's points after every game and see the running totals, current standings and each team's place after every round. Rename the scoreboard, teams and games, and export or import the scores as a file. Styled in pine green, cranberry red and gold like a festive leaderboard or game-night scoreboard.">
+<meta name="claude:search" content="A Christmas party score tracker for four teams across several games, with a host control view and a separate big-screen scoreboard view for a TV or projector. Enter each team's points after every game and see the running totals, current standings and each team's place after every round. Rename the scoreboard, teams and games, and export or import the scores as a file or copied text to move them between devices. Styled in pine green, cranberry red and gold like a festive leaderboard or game-night scoreboard.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Outfit:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -181,17 +181,19 @@ select{min-height:44px;border-radius:10px;border:2px solid var(--line);backgroun
   </section>
 
   <section class="panel" style="margin-top:24px">
-    <details id="ioBox">
+    <details id="ioBox" open>
       <summary>Export and import scores</summary>
       <p class="note">Export saves the scoreboard name, teams, games and every score as a .json file. Import loads one back and replaces what's here (Undo can reverse it).</p>
       <div class="acts">
-        <button id="dl" class="hide">Download score file</button>
+        <button id="dl">Download score file</button>
         <button class="ghost" id="cp">Copy score data</button>
+        <button class="ghost" id="show">Show score data</button>
         <label class="ghost" for="file" style="display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:2px solid var(--line);border-radius:10px;font-weight:600;cursor:pointer">Import from file</label>
         <input type="file" id="file" accept=".json,application/json,text/plain" style="position:absolute;width:1px;height:1px;opacity:0">
       </div>
-      <h3><label for="paste">Or paste score data</label></h3>
-      <textarea id="paste" placeholder="Paste exported score data here"></textarea>
+      <h3><label for="paste">Score data</label></h3>
+      <p class="note" style="margin-top:4px">To move scores to another device: press <b>Show score data</b> or <b>Copy score data</b> here, send the text to yourself (message, email or notes), then on the other device paste it into this box and press <b>Import pasted data</b>.</p>
+      <textarea id="paste" placeholder="Paste score data here to import it"></textarea>
       <div class="acts"><button class="ghost" id="imp">Import pasted data</button></div>
       <p class="note" id="ioMsg" role="status"></p>
     </details>
@@ -366,7 +368,13 @@ $('cp').onclick=async()=>{try{await navigator.clipboard.writeText(exportText());
 $('imp').onclick=()=>{const t=$('paste').value.trim();if(t)doImport(t);else msg('Paste score data into the box first.')};
 $('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{doImport(await f.text())}catch(err){msg('Could not read that file.')}e.target.value=''};
 let dlr=null;
-$('dl').onclick=async()=>{if(!dlr)return;try{await dlr.save({filename:fname(),data:exportText()});msg('Score file saved.')}catch(e){msg('Download was cancelled or blocked. Use Copy score data instead.')}};
+$('dl').onclick=async()=>{
+  const fail=()=>{$('paste').value=exportText();$('paste').select();msg('Download was blocked here, so the score data is in the box below: select it all and copy it.')};
+  if(dlr){try{await dlr.save({filename:fname(),data:exportText()});msg('Score file saved.')}catch(e){fail()}return}
+  // outside Claude (e.g. GitHub Pages): ordinary browser download
+  try{const u=URL.createObjectURL(new Blob([exportText()],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download=fname();document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);msg('Score file downloaded. Open it on the other device with Import from file.')}catch(e){fail()}
+};
+$('show').onclick=()=>{$('paste').value=exportText();$('paste').focus();$('paste').select();msg('This is all your score data. Select it and copy it, then paste it on the other device and press Import pasted data.')};
 $('setup').addEventListener('change',e=>{const i=e.target.dataset.t,v=e.target.value.trim();if(i!=null&&v)change(()=>{S.teams[i]=v})});
 $('addGame').onclick=()=>change(()=>{S.games.push({n:'Game '+(S.games.length+1),s:null})});
 $('rmGame').onclick=()=>{if(S.games.length>1)change(()=>{S.games.pop();cur=Math.min(cur,S.games.length-1)})};
@@ -379,7 +387,7 @@ $('reset').onclick=()=>{
 
 mode();setup();all();
 window.claude?.use?.('artifact').then(a=>{art=a}).catch(()=>{});
-window.claude?.use?.('downloads').then(d=>{if(d){dlr=d;$('dl').classList.remove('hide')}}).catch(()=>{});
+window.claude?.use?.('downloads').then(d=>{if(d)dlr=d}).catch(()=>{});
 }
 </script>
 </body>
